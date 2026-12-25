@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- For the raw interface of Windows' text reader. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Whirlkit speaks English, so .NET's messages in twelve other languages can stay out. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- "owner/name" on GitHub. Whirlkit looks there for updates; while it is empty it never looks. -->
+    <UpdateRepository>Kansha-M/Whirlkit</UpdateRepository>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\whirlkit.ico</ApplicationIcon>
+    <!-- Window.ThemeMode (the Windows 11 look for buttons and boxes) is still marked experimental. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+    <Resource Include="Assets\whirlkit.ico" />
+    <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" />
+    <ProjectReference Include="..\Whirlkit.Core\Whirlkit.Core.csproj" />
+  </ItemGroup>
+
+  <!-- What only debuggers and Windows Forms programs need. Together about 12 MB of the finished file. -->
+  <Target Name="LeaveOutUnused" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <Unused Include="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(System\.Windows\.Forms.*|WindowsFormsIntegration|Microsoft\.VisualBasic\.Forms|System\.Drawing\.Design|System\.Design|Microsoft\.DiaSymReader.*|mscordaccore.*|mscordbi|createdump)$'))" />
+      <ResolvedFileToPublish Remove="@(Unused)" />
+    </ItemGroup>
+  </Target>
+</Project>

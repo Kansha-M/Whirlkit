@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <Using Include="Xunit" />
+    <Using Include="System.IO" />
+    <Compile Include="..\Whirlkit.Core.Tests\TempFolder.cs" Link="TempFolder.cs" />
+    <Using Include="Whirlkit.Core.Tests" />
+    <ProjectReference Include="..\..\src\Whirlkit.Core\Whirlkit.Core.csproj" />
+    <ProjectReference Include="..\..\src\Whirlkit\Whirlkit.csproj" />
+  </ItemGroup>
+</Project>
