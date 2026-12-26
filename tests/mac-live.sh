@@ -50,7 +50,11 @@ grant() {
     sudo killall tccd 2> /dev/null; sleep 1
 }
 # The Mac's questions belong to this helper program.
-press_allow() { osascript -e 'tell application "System Events" to tell process "UserNotificationCenter" to click button "Allow" of window 1' 2>&1; }
+press_allow() {
+    # On a busy Mac the question can take a while to appear.
+    until_true "osascript -e 'tell application \"System Events\" to exists button \"Allow\" of window 1 of process \"UserNotificationCenter\"' 2> /dev/null | grep -q true" 20
+    osascript -e 'tell application "System Events" to tell process "UserNotificationCenter" to click button "Allow" of window 1' 2>&1
+}
 
 shot before
 
@@ -78,6 +82,8 @@ echo "--- The first time, with nothing allowed yet"
 footprint -p Whirlkit 2> /dev/null | grep -i "footprint:" | head -1
 select_in_finder "$work/photo.jpg"
 wheel; sleep 1; shot asks-about-finder
+# Someone impatient presses the shortcut again. That must not open an empty wheel over the question.
+wheel; shot still-asks
 echo "        pressing Allow: $(press_allow)"; sleep 2; shot after-allow
 number 6; number 1
 check "after pressing Allow the wheel opens and knows the file" "until_true '[ -s \"$work/photo.zip\" ]' 10"

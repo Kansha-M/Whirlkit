@@ -147,10 +147,12 @@ internal sealed class App : Application
             return;
         }
 
+        // The Mac's question about Finder is on the screen. The wheel opens by itself after the answer.
+        if (_asking) return;
+
         var front = Mac.FrontProgram();
         if (front?.IsFinder == true && Permission.FinderNotAsked)
         {
-            if (_asking) return;
             _asking = true;
             _toast.Show("The Mac asks about Finder", "Press Allow. That is how Whirlkit knows which files you selected. The Mac asks only once.");
             await Task.Run(Permission.AskAboutFinder);
