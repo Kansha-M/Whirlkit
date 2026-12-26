@@ -7,6 +7,9 @@ public sealed record Hotkey(uint Modifiers, uint VirtualKey, string Text)
 
     public static Hotkey Default { get; } = Parse("Ctrl+Alt+W")!;
 
+    /// <summary>The same shortcut in the words on a Mac's keyboard, such as "Control+Option+W".</summary>
+    public string MacText => string.Join('+', Text.Split('+').Select(part => part switch { "Ctrl" => "Control", "Alt" => "Option", "Win" => "Command", _ => part }));
+
     /// <summary>Returns null when the text is not a usable shortcut.</summary>
     public static Hotkey? Parse(string? text)
     {

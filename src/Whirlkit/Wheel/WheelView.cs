@@ -7,9 +7,6 @@ using Whirlkit.Ui;
 
 namespace Whirlkit.Wheel;
 
-/// <summary>What the hub says while nothing is highlighted.</summary>
-internal sealed record HubText(string Title, string Detail);
-
 /// <summary>Draws the wheel. It holds no rules of its own: <see cref="WheelState"/> decides what is open.</summary>
 internal sealed class WheelView : FrameworkElement
 {

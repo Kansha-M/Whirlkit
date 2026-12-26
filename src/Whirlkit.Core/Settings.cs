@@ -1,13 +1,11 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Whirlkit.Core;
-using Whirlkit.Ui;
 
-namespace Whirlkit;
+namespace Whirlkit.Core;
 
-/// <summary>Kept in %LocalAppData%\Whirlkit\settings.json, so it can also be edited by hand.</summary>
-internal sealed record Settings
+/// <summary>Kept in settings.json in <see cref="Folder"/>, so it can also be edited by hand.</summary>
+public sealed record Settings
 {
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -21,7 +19,7 @@ internal sealed record Settings
 
     public string Hotkey { get; init; } = Core.Hotkey.Default.Text;
     public Surface Surface { get; init; } = Surface.Aubergine;
-    public string Accent { get; init; } = Theme.Marigold;
+    public string Accent { get; init; } = Palette.Marigold;
 
     /// <summary>In percent.</summary>
     public int WheelSize { get; init; } = 100;
@@ -31,8 +29,8 @@ internal sealed record Settings
     public bool CheckForUpdates { get; init; } = true;
 
     /// <summary>
-    /// True once "Start with Windows" has been turned on by itself. From then on Whirlkit leaves it as the user
-    /// sets it. The choice itself is kept by Windows, not here.
+    /// True once starting with Windows, or at login on a Mac, has been turned on by itself. From then on Whirlkit leaves it as the user
+    /// sets it. The choice itself is kept by the system, not here.
     /// </summary>
     public bool StartWithWindowsSetUp { get; init; }
 
@@ -49,6 +47,7 @@ internal sealed record Settings
     [JsonIgnore]
     public static string? OwnHome { get; } = Environment.GetEnvironmentVariable("WHIRLKIT_HOME") is { Length: > 0 } home ? home : null;
 
+    /// <summary>%LocalAppData%\Whirlkit, or ~/Library/Application Support/Whirlkit on a Mac.</summary>
     [JsonIgnore]
     public static string Folder { get; } = OwnHome
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Whirlkit");

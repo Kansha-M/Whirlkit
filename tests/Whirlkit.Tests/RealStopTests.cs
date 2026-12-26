@@ -25,7 +25,7 @@ public sealed class RealStopTests : IDisposable
 
         var busy = await UiThread.RunAsync(async () =>
         {
-            var runner = new ActionRunner(new Toast(), () => new Settings(), _tools);
+            var runner = new ActionRunner(new Desk(new Toast()), () => new Settings(), _tools);
             _ = runner.ConvertMediaAsync([clip], MediaFormat.WebM);
             await Task.Delay(1500);
             var running = Process.GetProcessesByName("ffmpeg").Length;

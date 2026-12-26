@@ -31,7 +31,7 @@ public sealed class WheelDrawingTests
         var (selection, surface, setup) = All[scene];
         var picture = UiThread.Run(() =>
         {
-            Theme.Apply(surface, Theme.Marigold);
+            Theme.Apply(surface, Palette.Marigold);
             var state = new WheelState(WheelMenu.Build(selection, new DateTime(2026, 12, 25)));
             setup(state);
             return Pictures.Draw(new WheelView(state, Hub));

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- The windows are drawn in memory, so these also run on Windows. What needs a real Mac is skipped there. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <RootNamespace>Whirlkit.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+    <Using Include="Xunit" />
+    <Using Include="Whirlkit.Core.Tests" />
+    <Compile Include="..\Whirlkit.Core.Tests\TempFolder.cs" Link="TempFolder.cs" />
+    <ProjectReference Include="..\..\src\Whirlkit.Core\Whirlkit.Core.csproj" />
+    <ProjectReference Include="..\..\src\Whirlkit.Mac\Whirlkit.Mac.csproj" />
+  </ItemGroup>
+</Project>

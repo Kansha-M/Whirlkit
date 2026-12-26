@@ -1,7 +1,7 @@
-namespace Whirlkit;
+namespace Whirlkit.Core;
 
-/// <summary>Errors only, on this PC only: %LocalAppData%\Whirlkit\errors.log.</summary>
-internal static class Log
+/// <summary>Errors only, on this PC only: errors.log beside the settings.</summary>
+public static class Log
 {
     public static void Write(Exception error)
     {

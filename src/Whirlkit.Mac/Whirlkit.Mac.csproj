@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <AssemblyName>Whirlkit</AssemblyName>
+    <RootNamespace>Whirlkit</RootNamespace>
+    <!-- For calling the Mac's own frameworks. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- "owner/name" on GitHub. Whirlkit looks there for updates; while it is empty it never looks. -->
+    <UpdateRepository>Kansha-M/Whirlkit</UpdateRepository>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Native" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <AvaloniaResource Include="Assets\*.png" />
+    <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" />
+    <InternalsVisibleTo Include="Whirlkit.Mac.Tests" />
+    <ProjectReference Include="..\Whirlkit.Core\Whirlkit.Core.csproj" />
+  </ItemGroup>
+</Project>

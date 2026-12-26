@@ -7,9 +7,6 @@ namespace Whirlkit.Shell;
 /// <summary>Reads text out of pictures with the reader built into Windows. Works offline.</summary>
 internal static class PictureText
 {
-    /// <summary>Thrown when Windows has no reader for any language on this PC.</summary>
-    public sealed class NoReaderException : Exception;
-
     public static Task<string> ReadPhotoAsync(string path) => ReadAsync(() => ImageTools.OpenUpright(path));
 
     public static Task<string> ReadPartAsync(byte[] png, Int32Rect area) => ReadAsync(() =>
@@ -31,7 +28,8 @@ internal static class PictureText
 
         // Black and white pictures hold fewer values per pixel. This always gives the four the reader expects.
         using var values = image.GetPixels();
-        var lines = WindowsReader.Read(values.ToByteArray(PixelMapping.BGRA)!, (int)image.Width, (int)image.Height) ?? throw new NoReaderException();
+        var lines = WindowsReader.Read(values.ToByteArray(PixelMapping.BGRA)!, (int)image.Width, (int)image.Height) 
+            ?? throw new NoTextReaderException("Windows has no text reader yet", "In Windows Settings, under Time & language, add English. The text reader comes with it.");
         return string.Join(Environment.NewLine, lines);
     });
 }

@@ -37,6 +37,9 @@ public static class SafeFile
         }
     }
 
+    /// <summary>What a file name cannot hold here. Path.GetInvalidFileNameChars leaves out ":" on a Mac, which Finder shows as "/".</summary>
+    public static IReadOnlyList<char> NotInNames { get; } = OperatingSystem.IsWindows() ? Path.GetInvalidFileNameChars() : ['/', ':', '\0'];
+
     /// <summary>A name for unfinished work, next to where the finished file will go.</summary>
     public static string TempPathIn(string folder) => Path.Combine(folder, $".whirlkit-{Guid.NewGuid():N}.tmp");
 

@@ -1,0 +1,14 @@
+Whirlkit for Mac (M1 or newer, macOS 14 or newer)
+
+1. Drag Whirlkit to the Applications folder next to it.
+2. Open it there. The first time, the Mac says it cannot check who made it.
+   Press Done, not Move to Trash. Then open System Settings, Privacy &
+   Security, scroll down, and press "Open Anyway" next to Whirlkit.
+   This is only needed once.
+3. A small wheel appears at the top right of the screen.
+   Select files in Finder and press Control+Option+W.
+   The Mac asks whether Whirlkit may control Finder. Press Allow:
+   that is how it knows which files you selected.
+
+Developed by Kansha M
+https://github.com/Kansha-M/Whirlkit

@@ -28,7 +28,7 @@ public static class Renamer
         var names = ordered.Select((file, index) =>
             NewName(file, rules, (rules.Start + index).ToString(CultureInfo.InvariantCulture).PadLeft(digits, '0'))).ToList();
         // Not Path.Combine: a name such as "C:\x" would replace the folder instead of being refused below.
-        var targets = ordered.Zip(names, (file, name) => $"{Path.GetDirectoryName(file)!.TrimEnd('\\')}\\{name}").ToList();
+        var targets = ordered.Zip(names, (file, name) => $"{Path.GetDirectoryName(file)!.TrimEnd(Path.DirectorySeparatorChar)}{Path.DirectorySeparatorChar}{name}").ToList();
 
         var moving = new HashSet<string>(ordered, StringComparer.OrdinalIgnoreCase);
         var taken = targets.GroupBy(target => target, StringComparer.OrdinalIgnoreCase)
@@ -102,9 +102,10 @@ public static class Renamer
     {
         var name = fullName[..^extension.Length];
         if (name.Length == 0) return "The name is empty";
-        if (fullName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return "Windows does not allow \\ / : * ? \" < > | in names";
+        if (fullName.Any(SafeFile.NotInNames.Contains))
+            return OperatingSystem.IsWindows() ? "Windows does not allow \\ / : * ? \" < > | in names" : "A name cannot hold / or :";
         if (name.EndsWith('.') || fullName.EndsWith('.')) return "A name cannot end with a dot";
-        if (WindowsReserved.Contains(name.Split('.')[0])) return "Windows keeps this name for itself";
+        if (OperatingSystem.IsWindows() && WindowsReserved.Contains(name.Split('.')[0])) return "Windows keeps this name for itself";
         return fullName.Length > 255 ? "The name is too long" : null;
     }
 }

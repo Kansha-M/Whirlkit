@@ -72,10 +72,10 @@ internal sealed class SettingsWindow : AppWindow
         }
 
         var accents = Row();
-        foreach (var hex in Theme.Accents)
+        foreach (var hex in Palette.Accents)
         {
             var chosen = hex.Equals(Now.Accent, StringComparison.OrdinalIgnoreCase);
-            var colour = new SolidColorBrush(Theme.TryParse(hex)!.Value);
+            var colour = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
             var pick = new Button
             {
                 Width = 32, Height = 32, Margin = new Thickness(0, 0, 8, 0), ToolTip = hex, Cursor = Cursors.Hand,
@@ -92,7 +92,7 @@ internal sealed class SettingsWindow : AppWindow
         void Apply()
         {
             if (custom.Text.Trim().Equals(Now.Accent, StringComparison.OrdinalIgnoreCase)) return;
-            if (Theme.TryParse(custom.Text) is { } colour) Change(Now with { Accent = $"#{colour.R:X2}{colour.G:X2}{colour.B:X2}" }, redraw: true);
+            if (Rgb.TryParse(custom.Text) is { } colour) Change(Now with { Accent = colour.ToString() }, redraw: true);
             else custom.Text = Now.Accent;
         }
 

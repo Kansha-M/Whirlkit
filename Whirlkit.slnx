@@ -1,6 +1,8 @@
 <Solution>
   <Project Path="src/Whirlkit.Core/Whirlkit.Core.csproj" />
   <Project Path="src/Whirlkit/Whirlkit.csproj" />
+  <Project Path="src/Whirlkit.Mac/Whirlkit.Mac.csproj" />
   <Project Path="tests/Whirlkit.Core.Tests/Whirlkit.Core.Tests.csproj" />
+  <Project Path="tests/Whirlkit.Mac.Tests/Whirlkit.Mac.Tests.csproj" />
   <Project Path="tests/Whirlkit.Tests/Whirlkit.Tests.csproj" />
 </Solution>

@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using Whirlkit.Core;
 using Whirlkit.Ui;
 
 namespace Whirlkit.Tests;
@@ -15,7 +16,7 @@ public sealed class RealHelpTests
     {
         var (text, png, closed) = await UiThread.RunAsync(async () =>
         {
-            Theme.Apply(Surface.Cream, Theme.Marigold);
+            Theme.Apply(Surface.Cream, Palette.Marigold);
             var window = new SettingsWindow(new SettingsWindow.Host(() => new Settings(), _ => { }, () => "Ctrl+Alt+W", _ => true, false, () => Task.FromResult("")));
             window.Show();
             await Task.Delay(300);

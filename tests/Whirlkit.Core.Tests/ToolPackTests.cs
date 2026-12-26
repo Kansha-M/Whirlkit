@@ -8,6 +8,7 @@ public sealed class ToolPackTests : IDisposable
 
     public ToolPackTests()
     {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Whirlkit.exe carries its tools behind itself");
         _program = _temp.File("Whirlkit.exe", "the program itself");
         _home = Path.Combine(_temp.Path, "home");
     }

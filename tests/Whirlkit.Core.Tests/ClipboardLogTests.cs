@@ -74,6 +74,6 @@ public sealed class ClipboardLogTests
     {
         Assert.Equal("one two three", Text("  one\r\n two\t three ").Preview);
         Assert.Equal(161, Text(new string('x', 500)).Preview.Length);
-        Assert.Equal("2 files: a.txt, b.txt", new ClipboardEntry.Files([@"C:\a.txt", @"C:\b.txt"]).Preview);
+        Assert.Equal("2 files: a.txt, b.txt", new ClipboardEntry.Files([Path.Combine("folder", "a.txt"), Path.Combine("folder", "b.txt")]).Preview);
     }
 }

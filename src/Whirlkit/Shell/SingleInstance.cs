@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
+using Whirlkit.Core;
 
 namespace Whirlkit.Shell;
 

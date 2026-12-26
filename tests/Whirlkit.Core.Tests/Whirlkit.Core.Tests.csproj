@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- Runs on Windows and on a Mac. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <PlatformTarget>AnyCPU</PlatformTarget>
     <IsPackable>false</IsPackable>
     <!-- These calls finish in milliseconds; passing a token to each would only add noise. -->
     <NoWarn>$(NoWarn);xUnit1051</NoWarn>

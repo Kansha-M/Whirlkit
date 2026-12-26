@@ -1,13 +1,44 @@
-using System.Diagnostics;
-using Whirlkit.Core;
-using Whirlkit.Photo;
-using Whirlkit.Shell;
-using Whirlkit.Ui;
+namespace Whirlkit.Core;
 
-namespace Whirlkit;
+/// <summary>A button in a message.</summary>
+public sealed record MessageButton(string Label, Action Click);
+
+/// <summary>What the tools need from the app around them. Windows and Mac each have their own.</summary>
+public interface IDesk
+{
+    /// <summary>"Recycle Bin" or "Trash".</summary>
+    string BinName { get; }
+
+    void Show(string title, string detail = "", params MessageButton[] buttons);
+
+    /// <summary>Stays up until the next message.</summary>
+    /// <param name="fraction">0 to 1, or null while there is nothing to measure.</param>
+    void ShowProgress(string title, double? fraction, Action? cancel);
+
+    /// <summary>Returns false if the user said no or it failed.</summary>
+    Task<bool> ThrowAwayAsync(IReadOnlyList<string> paths);
+
+    /// <summary>Opens the folder of a file with the file selected.</summary>
+    void ShowInFolder(string path);
+
+    /// <summary>Returns false if another program kept the clipboard locked.</summary>
+    bool CopyText(string text);
+
+    /// <summary>The words in a photo. Throws <see cref="NoTextReaderException"/> if the system cannot read any.</summary>
+    Task<string> ReadPhotoAsync(string path);
+
+    /// <summary>Lets the user pick a part of the screen and reads it. Null if they changed their mind.</summary>
+    Task<string?> ReadScreenAsync();
+}
+
+/// <summary>The system has nothing to read text with. The message says what to do about it.</summary>
+public sealed class NoTextReaderException(string title, string advice) : Exception(advice)
+{
+    public string Title { get; } = title;
+}
 
 /// <summary>Does what was picked on the wheel and tells the user how it went.</summary>
-internal sealed class ActionRunner(Toast toast, Func<Settings> settings, VideoTools videoTools)
+public sealed class ActionRunner(IDesk desk, Func<Settings> settings, VideoTools videoTools)
 {
     private readonly SemaphoreSlim _oneAtATime = new(1);
     private readonly SemaphoreSlim _oneMediaAtATime = new(1);
@@ -45,7 +76,7 @@ internal sealed class ActionRunner(Toast toast, Func<Settings> settings, VideoTo
         WheelCommand.MergePdf => MakeOneAsync("Joining PDFs", "PDFs joined", (_, _) => PdfTools.Merge([.. selection.Files.Where(PdfTools.IsPdf)])),
         WheelCommand.SplitPdf => EachAsync("Splitting", "PDF", "split", selection.Files.Where(PdfTools.IsPdf), PdfTools.Split),
         WheelCommand.Organize(var by) => OrganizeAsync(selection.Files, by),
-        WheelCommand.PhotoText => ReadTextAsync(() => PictureText.ReadPhotoAsync(selection.Files.First(ImageTools.CanRead))),
+        WheelCommand.PhotoText => ReadTextAsync(async () => await desk.ReadPhotoAsync(selection.Files.First(ImageTools.CanRead))),
         WheelCommand.ScreenText => ReadScreenAsync(),
         _ => throw new ArgumentOutOfRangeException(nameof(command), command, "This command opens a window"),
     });
@@ -62,7 +93,7 @@ internal sealed class ActionRunner(Toast toast, Func<Settings> settings, VideoTo
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            toast.Show("Nothing was renamed", e.Message);
+            desk.Show("Nothing was renamed", e.Message);
             return;
         }
 
@@ -71,14 +102,14 @@ internal sealed class ActionRunner(Toast toast, Func<Settings> settings, VideoTo
             try
             {
                 await Task.Run(() => Renamer.Undo(moves));
-                toast.Show("The old names are back");
+                desk.Show("The old names are back");
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                toast.Show("The names could not be put back", e.Message);
+                desk.Show("The names could not be put back", e.Message);
             }
         };
-        toast.Show($"{WheelMenu.Count(moves.Count, "file")} renamed", "", UndoButton());
+        desk.Show($"{WheelMenu.Count(moves.Count, "file")} renamed", "", UndoButton());
     });
 
     /// <summary>Downloads run beside everything else: they can take long, and only wait for the network.</summary>
@@ -91,34 +122,34 @@ internal sealed class ActionRunner(Toast toast, Func<Settings> settings, VideoTo
             await PrepareToolsAsync();
             if (videoTools.ShouldLookForNewer)
             {
-                toast.ShowProgress("Looking for a newer video downloader", null, cancel.Cancel);
+                desk.ShowProgress("Looking for a newer video downloader", null, cancel.Cancel);
                 // The one we have may still work, so a problem here is no reason to stop.
                 try { await videoTools.GetNewerAsync(cancel.Token); }
                 catch (Exception e) when (e is HttpRequestException or InvalidDataException or IOException or UnauthorizedAccessException) { Log.Write(e); }
             }
 
-            toast.ShowProgress("Downloading the video", null, cancel.Cancel);
-            var progress = new Progress<double>(fraction => { if (running) toast.ShowProgress("Downloading the video", fraction, cancel.Cancel); });
+            desk.ShowProgress("Downloading the video", null, cancel.Cancel);
+            var progress = new Progress<double>(fraction => { if (running) desk.ShowProgress("Downloading the video", fraction, cancel.Cancel); });
             var download = Task.Run(() => VideoDownload.RunAsync(request, videoTools, progress, cancel.Token));
             _downloading = download;
             var result = await download;
             running = false;
 
             if (result.Kind == OutcomeKind.Done)
-                toast.Show("Video saved", $"{Path.GetFileName(result.Output)} · {ByteSize.Format(result.BytesAfter)}", ShowButton(result.Output!));
+                desk.Show("Video saved", $"{Path.GetFileName(result.Output)} · {ByteSize.Format(result.BytesAfter)}", ShowButton(result.Output!));
             else
-                toast.Show(result.Kind == OutcomeKind.Skipped ? "Download cancelled" : "The video could not be saved", result.Kind == OutcomeKind.Skipped ? "" : result.Reason!);
+                desk.Show(result.Kind == OutcomeKind.Skipped ? "Download cancelled" : "The video could not be saved", result.Kind == OutcomeKind.Skipped ? "" : result.Reason!);
         }
         catch (OperationCanceledException)
         {
             running = false;
-            toast.Show("Download cancelled");
+            desk.Show("Download cancelled");
         }
         catch (Exception e) when (e is HttpRequestException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
             running = false;
             Log.Write(e);
-            toast.Show("The video could not be saved", e.Message);
+            desk.Show("The video could not be saved", e.Message);
         }
     }
 
@@ -132,12 +163,12 @@ internal sealed class ActionRunner(Toast toast, Func<Settings> settings, VideoTo
         {
             await PrepareToolsAsync();
             var title = files.Count == 1 ? $"Converting {Path.GetFileName(files[0])}" : $"Converting {files.Count} files";
-            toast.ShowProgress(title, 0, cancel.Cancel);
+            desk.ShowProgress(title, 0, cancel.Cancel);
             var results = new List<FileOutcome>();
             foreach (var file in files)
             {
                 var before = results.Count;
-                var progress = new Progress<double>(fraction => { if (running) toast.ShowProgress(title, (before + fraction) / files.Count, cancel.Cancel); });
+                var progress = new Progress<double>(fraction => { if (running) desk.ShowProgress(title, (before + fraction) / files.Count, cancel.Cancel); });
                 var conversion = Task.Run(() => MediaConvert.RunAsync(file, to, settings().ConvertQuality, videoTools, progress, cancel.Token));
                 _converting = conversion;
                 var result = await conversion;
@@ -152,13 +183,13 @@ internal sealed class ActionRunner(Toast toast, Func<Settings> settings, VideoTo
         catch (OperationCanceledException)
         {
             running = false;
-            toast.Show("Cancelled", "Nothing was changed.");
+            desk.Show("Cancelled", "Nothing was changed.");
         }
         catch (Exception e) when (e is HttpRequestException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
             running = false;
             Log.Write(e);
-            toast.Show("The files could not be converted", e.Message);
+            desk.Show("The files could not be converted", e.Message);
         }
         finally
         {
@@ -166,19 +197,19 @@ internal sealed class ActionRunner(Toast toast, Func<Settings> settings, VideoTo
         }
     }
 
-    public Task SavePhotoAsync(string original, System.Windows.Media.Imaging.BitmapSource photo) => InTurnAsync(async () =>
+    public Task SavePhotoAsync(string original, Pixels photo) => InTurnAsync(async () =>
     {
-        toast.ShowProgress("Saving the photo", null, null);
+        desk.ShowProgress("Saving the photo", null, null);
         var result = await Task.Run(() => PhotoFile.Save(original, photo));
         if (result.Output is { } output) Finish("Photo saved", Path.GetFileName(output), [output]);
-        else toast.Show("The photo was not saved", result.Reason!);
+        else desk.Show("The photo was not saved", result.Reason!);
     });
 
-    /// <summary>The tools are inside Whirlkit.exe. The first time they have to be unpacked.</summary>
+    /// <summary>On Windows the tools are inside Whirlkit.exe, and the first time they have to be unpacked.</summary>
     private async Task PrepareToolsAsync()
     {
         if (File.Exists(videoTools.Converter)) return;
-        toast.ShowProgress("Getting ready, only this once", null, null);
+        desk.ShowProgress("Getting ready, only this once", null, null);
         await Task.Run(videoTools.Prepare);
     }
 
@@ -212,7 +243,7 @@ internal sealed class ActionRunner(Toast toast, Func<Settings> settings, VideoTo
         void Report(int count)
         {
             // Reports arrive through the UI queue, so a late one could otherwise cover the final message.
-            if (running) toast.ShowProgress($"{doing} {WheelMenu.Count(files.Count, noun)}", files.Count == 1 ? null : (double)count / files.Count, cancel.Cancel);
+            if (running) desk.ShowProgress($"{doing} {WheelMenu.Count(files.Count, noun)}", files.Count == 1 ? null : (double)count / files.Count, cancel.Cancel);
         }
 
         Report(0);
@@ -247,19 +278,19 @@ internal sealed class ActionRunner(Toast toast, Func<Settings> settings, VideoTo
     {
         using var cancel = new CancellationTokenSource();
         var running = true;
-        toast.ShowProgress(doing, null, cancel.Cancel);
-        var progress = new Progress<double>(fraction => { if (running) toast.ShowProgress(doing, fraction, cancel.Cancel); });
+        desk.ShowProgress(doing, null, cancel.Cancel);
+        var progress = new Progress<double>(fraction => { if (running) desk.ShowProgress(doing, fraction, cancel.Cancel); });
         try
         {
             var result = await Task.Run(() => work(progress, cancel.Token));
             running = false;
             if (result.Output is { } output) Finish(done, Path.GetFileName(output), [output]);
-            else toast.Show("That did not work", result.Reason!);
+            else desk.Show("That did not work", result.Reason!);
         }
         catch (OperationCanceledException)
         {
             running = false;
-            toast.Show("Cancelled", "Nothing was changed.");
+            desk.Show("Cancelled", "Nothing was changed.");
         }
     }
 
@@ -267,17 +298,17 @@ internal sealed class ActionRunner(Toast toast, Func<Settings> settings, VideoTo
     {
         if (outputs.Count == 0)
         {
-            toast.Show(title, detail);
+            desk.Show(title, detail);
             return;
         }
 
         _undo = async () =>
         {
             var existing = outputs.Where(Path.Exists).ToList();
-            if (existing.Count == 0 || await ShellFiles.RecycleAsync(existing))
-                toast.Show("Undone", "What was made is in the Recycle Bin. Your originals were never changed.");
+            if (existing.Count == 0 || await desk.ThrowAwayAsync(existing))
+                desk.Show("Undone", $"What was made is in the {desk.BinName}. Your originals were never changed.");
         };
-        toast.Show(title, detail, ShowButton(outputs[0]), UndoButton());
+        desk.Show(title, detail, ShowButton(outputs[0]), UndoButton());
     }
 
     private async Task OrganizeAsync(IReadOnlyList<string> files, OrganizeBy by)
@@ -286,49 +317,47 @@ internal sealed class ActionRunner(Toast toast, Func<Settings> settings, VideoTo
         var (title, detail) = Summary.Organized(result);
         if (result.Moved.Count == 0)
         {
-            toast.Show(title, detail);
+            desk.Show(title, detail);
             return;
         }
 
         _undo = async () =>
         {
             var failed = await Task.Run(() => Organizer.Undo(result));
-            toast.Show(failed == 0 ? "Everything is back where it was" : $"{WheelMenu.Count(failed, "file")} could not be moved back");
+            desk.Show(failed == 0 ? "Everything is back where it was" : $"{WheelMenu.Count(failed, "file")} could not be moved back");
         };
-        toast.Show(title, detail, UndoButton());
+        desk.Show(title, detail, UndoButton());
     }
 
     private async Task ReadScreenAsync()
     {
         // Give the wheel time to disappear, so it is not in the picture.
         await Task.Delay(200);
-        if (await ScreenPicker.PickAsync() is not { } picked) return;
-        await ReadTextAsync(() => PictureText.ReadPartAsync(picked.Png, picked.Area));
+        await ReadTextAsync(desk.ReadScreenAsync);
     }
 
-    private async Task ReadTextAsync(Func<Task<string>> read)
+    private async Task ReadTextAsync(Func<Task<string?>> read)
     {
         try
         {
-            var text = await read();
-            if (text.Length == 0) toast.Show("No text found", "Try a sharper picture, or drag a bigger box.");
-            else if (SystemClipboard.CopyText(text)) toast.Show("Text copied", new ClipboardEntry.Text(text).Preview);
+            if (await read() is not { } text) return;
+            if (text.Length == 0) desk.Show("No text found", "Try a sharper picture, or drag a bigger box.");
+            else if (desk.CopyText(text)) desk.Show("Text copied", new ClipboardEntry.Text(text).Preview);
             else ClipboardBusy();
         }
-        catch (PictureText.NoReaderException)
+        catch (NoTextReaderException e)
         {
-            toast.Show("Windows has no text reader yet", "In Windows Settings, under Time & language, add English. The text reader comes with it.");
+            desk.Show(e.Title, e.Message);
         }
         catch (ImageMagick.MagickException)
         {
-            toast.Show("This picture could not be read");
+            desk.Show("This picture could not be read");
         }
     }
 
-    private void ClipboardBusy() => toast.Show("The clipboard is busy", "Another program is using it. Try again.");
+    private void ClipboardBusy() => desk.Show("The clipboard is busy", "Another program is using it. Try again.");
 
-    private ToastButton UndoButton() => new("Undo", async () => await UndoAsync());
+    private MessageButton UndoButton() => new("Undo", async () => await UndoAsync());
 
-    private static ToastButton ShowButton(string path) => new("Show", () =>
-        Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true })?.Dispose());
+    private MessageButton ShowButton(string path) => new("Show", () => desk.ShowInFolder(path));
 }

@@ -53,7 +53,7 @@ public sealed class VideoTests : IDisposable
     public void The_small_script_engine_is_used_and_only_that_one()
     {
         var arguments = VideoDownload.Arguments(new VideoRequest(new Uri("https://example.com/v"), @"C:\out", VideoKind.Video), Tools(@"C:\tools"), @"C:\work").ToList();
-        Assert.Equal(["--no-js-runtimes", "--js-runtimes", @"quickjs:C:\tools\qjs.exe"], arguments.GetRange(arguments.IndexOf("--no-js-runtimes"), 3));
+        Assert.Equal(["--no-js-runtimes", "--js-runtimes", "quickjs:" + Path.Combine(@"C:\tools", OperatingSystem.IsWindows() ? "qjs.exe" : "qjs")], arguments.GetRange(arguments.IndexOf("--no-js-runtimes"), 3));
     }
 
     [Fact]
@@ -67,23 +67,55 @@ public sealed class VideoTests : IDisposable
         var tools = new VideoTools(github.Releases, home, null, ready);
         Assert.True(tools.ShouldLookForNewer);
 
-        github.Publish(VideoTools.DownloaderRepository, "2026.12.12", (VideoTools.DownloaderAsset, Zip("yt-dlp.exe")));
+        github.Publish(VideoTools.DownloaderRepository, "2026.12.12", (VideoTools.DownloaderAsset, Zip(Program)));
         Assert.False(await tools.GetNewerAsync(_cancel));
-        Assert.Equal(Path.Combine(ready, "yt-dlp", "yt-dlp.exe"), tools.Downloader);
+        Assert.Equal(Path.Combine(ready, "yt-dlp", Program), tools.Downloader);
         Assert.False(tools.ShouldLookForNewer);
 
-        github.Publish(VideoTools.DownloaderRepository, "2027.01.05", (VideoTools.DownloaderAsset, Zip("yt-dlp.exe", "_internal/base.zip")));
+        github.Publish(VideoTools.DownloaderRepository, "2027.01.05", (VideoTools.DownloaderAsset, Zip(Program, "_internal/base.zip")));
         Assert.True(await tools.GetNewerAsync(_cancel));
-        Assert.Equal(Path.Combine(home, "newer", "yt-dlp.exe"), tools.Downloader);
+        Assert.Equal(Path.Combine(home, "newer", Program), tools.Downloader);
         Assert.False(await tools.GetNewerAsync(_cancel));
     }
+
+    [Fact]
+    public async Task Looking_is_remembered_even_before_there_is_a_folder_for_it()
+    {
+        var ready = Directory.CreateDirectory(Path.Combine(_temp.Path, "ours")).FullName;
+        File.WriteAllText(Path.Combine(ready, VideoTools.VersionsFile), "yt-dlp 2026.12.12");
+        var github = new FakeGitHub();
+        github.Publish(VideoTools.DownloaderRepository, "2026.12.12");
+        var tools = new VideoTools(github.Releases, Path.Combine(_temp.Path, "not", "there", "yet"), null, ready);
+        Assert.False(await tools.GetNewerAsync(_cancel));
+        Assert.False(tools.ShouldLookForNewer);
+    }
+
+    [Fact]
+    public async Task An_update_of_Whirlkit_with_a_newer_downloader_wins_over_one_fetched_before()
+    {
+        var home = Path.Combine(_temp.Path, "home");
+        var ready = Directory.CreateDirectory(Path.Combine(_temp.Path, "ours")).FullName;
+        File.WriteAllText(Path.Combine(ready, VideoTools.VersionsFile), "yt-dlp 2026.12.12");
+        var github = new FakeGitHub();
+        github.Publish(VideoTools.DownloaderRepository, "2027.01.05", (VideoTools.DownloaderAsset, Zip(Program)));
+        var tools = new VideoTools(github.Releases, home, null, ready);
+        Assert.True(await tools.GetNewerAsync(_cancel));
+        Assert.Contains("newer", tools.Downloader);
+
+        File.WriteAllText(Path.Combine(ready, VideoTools.VersionsFile), "yt-dlp 2027.02.01");
+        Assert.Contains("ours", tools.Downloader);
+        Assert.False(await tools.GetNewerAsync(_cancel));
+    }
+
+    /// <summary>What yt-dlp's program is called on this system.</summary>
+    private static readonly string Program = OperatingSystem.IsWindows() ? "yt-dlp.exe" : "yt-dlp_macos";
 
     [Fact]
     public async Task A_damaged_newer_downloader_leaves_ours_in_use()
     {
         var home = Directory.CreateDirectory(Path.Combine(_temp.Path, "home")).FullName;
         var github = new FakeGitHub();
-        github.Publish(VideoTools.DownloaderRepository, "2027.01.05", corrupt: true, (VideoTools.DownloaderAsset, Zip("yt-dlp.exe")));
+        github.Publish(VideoTools.DownloaderRepository, "2027.01.05", corrupt: true, (VideoTools.DownloaderAsset, Zip(Program)));
         var tools = new VideoTools(github.Releases, home, null, Path.Combine(home, "ours"));
         await Assert.ThrowsAsync<InvalidDataException>(() => tools.GetNewerAsync(_cancel));
         Assert.Contains("ours", tools.Downloader);
@@ -94,12 +126,15 @@ public sealed class VideoTests : IDisposable
     public async Task A_release_gets_the_programs_and_their_licences_but_not_the_rest()
     {
         var github = new FakeGitHub();
-        github.Publish(VideoTools.DownloaderRepository, "2026.12.12", (VideoTools.DownloaderAsset, Zip("yt-dlp.exe", "_internal/base.zip")));
+        github.Publish(VideoTools.DownloaderRepository, "2026.12.12", (VideoTools.DownloaderAsset, Zip(Program, "_internal/base.zip")));
         github.Publish(ToolFetcher.ScriptsRepository, "v0.19.0", (ToolFetcher.ScriptsAsset, Encoding.UTF8.GetBytes("engine")));
         github.Publish(ToolFetcher.FFmpegRepository, "latest", (ToolFetcher.FFmpegAsset,
             Zip("ff/LICENSE.txt", "ff/bin/ffmpeg.exe", "ff/bin/ffplay.exe", "ff/bin/ffprobe.exe", "ff/bin/avcodec.dll", "ff/doc/manual.html")));
         await ToolFetcher.FetchAsync(github.Releases, Path.Combine(_temp.Path, "t"), _ => { });
-        Assert.Equal([@"t\avcodec.dll", @"t\ffmpeg.exe", @"t\ffprobe.exe", @"t\licenses\FFmpeg.txt", @"t\qjs.exe", @"t\versions.txt", @"t\yt-dlp\_internal\base.zip", @"t\yt-dlp\yt-dlp.exe"], _temp.Names());
+        string[] expected = OperatingSystem.IsWindows()
+            ? ["avcodec.dll", "ffmpeg.exe", "ffprobe.exe", "licenses/FFmpeg.txt", "qjs.exe", "versions.txt", "yt-dlp/_internal/base.zip", "yt-dlp/yt-dlp.exe"]
+            : ["qjs", "versions.txt", "yt-dlp/_internal/base.zip", "yt-dlp/yt-dlp_macos"];
+        Assert.Equal(expected, _temp.Names().Select(name => name[2..].Replace('\\', '/')));
         Assert.Equal(["yt-dlp 2026.12.12", "QuickJS v0.19.0"], File.ReadAllLines(Path.Combine(_temp.Path, "t", "versions.txt")));
     }
 

@@ -54,16 +54,25 @@ public sealed class RenamerTests : IDisposable
         Assert.Equal(["PHOTO.jpg"], _temp.Names());
     }
 
+    [Fact]
+    public void A_Mac_refuses_only_what_Finder_cannot_show()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "A rule of the Mac");
+        Assert.Equal("A name cannot hold / or :", Assert.Single(Renamer.Plan(Files("a.txt"), new RenameRules("a:b"))).Problem);
+        Assert.Null(Assert.Single(Renamer.Plan(Files("a.txt"), new RenameRules("What? \"Yes\" <1>"))).Problem);
+    }
+
     [Theory]
     [InlineData("same", "Two files would get this name. Add {n}")]
     [InlineData("a/b{n}", "Windows does not allow")]
-    [InlineData(@"C:\x{n}", "Windows does not allow")]
+    [InlineData("a:x{n}", "Windows does not allow")]
     [InlineData("what?{n}", "Windows does not allow")]
     [InlineData("  ", "The name is empty")]
     [InlineData("NUL", "Windows keeps this name for itself")]
     [InlineData("taken", "Another file already has this name")]
     public void Says_why_a_name_will_not_work_and_changes_nothing(string pattern, string problem)
     {
+        Assert.SkipUnless(OperatingSystem.IsWindows() || !problem.StartsWith("Windows", StringComparison.Ordinal), "A rule of Windows");
         _temp.File("taken.txt", "keep me");
         var files = pattern is "NUL" or "taken" ? Files("a.txt") : Files("a.txt", "b.txt");
         var before = _temp.Names();
@@ -77,6 +86,7 @@ public sealed class RenamerTests : IDisposable
     [Fact]
     public void If_one_file_is_stuck_all_keep_their_old_names()
     {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "A Mac lets files be renamed while they are open");
         var files = Files("a.txt", "b.txt");
         var plan = Renamer.Plan(files, new RenameRules("new {n}"));
         using (new FileStream(files[1], FileMode.Open, FileAccess.Read, FileShare.None))

@@ -83,8 +83,8 @@ public sealed class EditTests : IDisposable
     {
         var path = _temp.Photo(name, 300, 200);
         var before = File.ReadAllBytes(path);
-        var edited = new EditStep.Crop(new Rect(0, 0, 0.5, 1)).Apply(PhotoFile.Load(path));
-        var result = PhotoFile.Save(path, edited);
+        var edited = new EditStep.Crop(new Rect(0, 0, 0.5, 1)).Apply(PhotoBitmap.Load(path));
+        var result = PhotoFile.Save(path, PhotoBitmap.Read(edited));
         Assert.Equal((OutcomeKind.Done, made), (result.Kind, Path.GetFileName(result.Output)));
         Assert.Equal(before, File.ReadAllBytes(path));
         using var after = new MagickImage(result.Output!);
@@ -95,9 +95,9 @@ public sealed class EditTests : IDisposable
     public void A_sideways_phone_photo_is_upright_and_keeps_its_date()
     {
         var path = _temp.Photo("a.jpg", 300, 200, edit: TempFolder.Sideways);
-        var photo = PhotoFile.Load(path);
+        var photo = PhotoBitmap.Load(path);
         Assert.Equal((200, 300), (photo.PixelWidth, photo.PixelHeight));
-        using var after = new MagickImage(PhotoFile.Save(path, photo).Output!);
+        using var after = new MagickImage(PhotoFile.Save(path, PhotoBitmap.Read(photo)).Output!);
         var details = after.GetExifProfile()!;
         Assert.Equal((200u, 300u), (after.Width, after.Height));
         Assert.Equal((ushort)1, details.GetValue(ExifTag.Orientation)!.Value);
@@ -110,8 +110,8 @@ public sealed class EditTests : IDisposable
     [InlineData("edit-arrow", (int)EditTool.Arrow)]
     public void The_window_opens_with_each_tool(string name, int tool) => Pictures.Check(name, UiThread.Run(() =>
     {
-        Theme.Apply(Surface.Aubergine, Theme.Marigold);
-        var window = new EditWindow("beach.jpg", PhotoFile.Load(_temp.Photo("beach.jpg", 1600, 1000)), _ => { });
+        Theme.Apply(Surface.Aubergine, Palette.Marigold);
+        var window = new EditWindow("beach.jpg", PhotoBitmap.Load(_temp.Photo("beach.jpg", 1600, 1000)), _ => { });
         window.Do(new EditStep.Add(new Mark(MarkKind.Arrow, [new(0.2, 0.75), new(0.42, 0.5)], Color.FromRgb(0x1E, 0x7B, 0xE0), 0.008)));
         window.Do(new EditStep.Add(new Mark(MarkKind.Box, [new(0.44, 0.3), new(0.7, 0.6)], Colors.White, 0.004)));
         window.Do(new EditStep.Add(new Mark(MarkKind.Text, [new(0.12, 0.78)], Colors.White, 0.008, "Look here")));

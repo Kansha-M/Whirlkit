@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using Whirlkit.Core;
 using Whirlkit.Ui;
 
 namespace Whirlkit.Tests;
@@ -11,7 +12,7 @@ public sealed class SettingsTests
     [InlineData("#FFF", false)]
     [InlineData("orange", false)]
     [InlineData(null, false)]
-    public void Reads_colours(string? text, bool valid) => Assert.Equal(valid, Theme.TryParse(text) is not null);
+    public void Reads_colours(string? text, bool valid) => Assert.Equal(valid, Rgb.TryParse(text) is not null);
 
     [Theory]
     [InlineData("#FFB32C", "#FF1C1324")]

@@ -45,6 +45,7 @@ public sealed class UpdaterTests : IDisposable
     [Fact]
     public async Task The_new_program_waits_for_the_old_one_and_then_takes_its_place()
     {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The Mac app does not replace itself");
         _github.Publish("me/whirlkit", "v0.3.0", ("Whirlkit.exe", Encoding.UTF8.GetBytes("new program")));
         var updater = Updater();
         var fresh = await updater.DownloadAsync((await updater.CheckAsync(_cancel))!, cancel: _cancel);
@@ -67,6 +68,7 @@ public sealed class UpdaterTests : IDisposable
     [Fact]
     public async Task If_the_old_file_cannot_be_replaced_it_stays_whole()
     {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The Mac app does not replace itself");
         var fresh = _temp.File("Whirlkit.new.exe", "new program");
         using (new FileStream(_exe, FileMode.Open, FileAccess.Read, FileShare.Read))
             await Assert.ThrowsAnyAsync<Exception>(() => Whirlkit.Core.Updater.ReplaceAsync(fresh, _exe, oldProcess: int.MaxValue));

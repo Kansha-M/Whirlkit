@@ -44,8 +44,9 @@ public sealed class TempFolder : IDisposable
         image.Orientation = Orientation.RightTop;
     }
 
+    /// <summary>With "\\" between folder and file on every system.</summary>
     public string[] Names() => [.. Directory.EnumerateFiles(Path, "*", SearchOption.AllDirectories)
-        .Select(file => System.IO.Path.GetRelativePath(Path, file)).Order()];
+        .Select(file => System.IO.Path.GetRelativePath(Path, file).Replace('/', '\\')).Order(StringComparer.Ordinal)];
 
     public void Dispose() => Directory.Delete(Path, recursive: true);
 }

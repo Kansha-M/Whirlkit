@@ -2,10 +2,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Whirlkit.Core;
 
 namespace Whirlkit.Ui;
-
-internal sealed record ToastButton(string Label, Action Click);
 
 /// <summary>One small message at the bottom right of the screen. A new message replaces the old one.</summary>
 internal sealed class Toast
@@ -39,7 +38,7 @@ internal sealed class Toast
         _timer.Tick += (_, _) => Hide();
     }
 
-    public void Show(string title, string detail = "", params ToastButton[] buttons)
+    public void Show(string title, string detail = "", params MessageButton[] buttons)
     {
         _bar = null;
         _card.Child = Message(title, detail, null, buttons, Hide);
@@ -57,7 +56,7 @@ internal sealed class Toast
         {
             _bar = new ProgressBar { Height = 4, Maximum = 1, Margin = new Thickness(0, 10, 0, 0), Foreground = Theme.Accent, Background = Theme.Blade, BorderThickness = default };
             _progressTitle = title;
-            _card.Child = Message(title, "", _bar, cancel is null ? [] : [new ToastButton("Cancel", cancel)], Hide);
+            _card.Child = Message(title, "", _bar, cancel is null ? [] : [new MessageButton("Cancel", cancel)], Hide);
             Appear();
         }
 
@@ -68,7 +67,7 @@ internal sealed class Toast
     }
 
     /// <summary>The inside of a message. Separate from the window so tests can draw it.</summary>
-    internal static StackPanel Message(string title, string detail, ProgressBar? bar, IReadOnlyList<ToastButton> buttons, Action? clicked = null)
+    internal static StackPanel Message(string title, string detail, ProgressBar? bar, IReadOnlyList<MessageButton> buttons, Action? clicked = null)
     {
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Theme.Text, TextWrapping = TextWrapping.Wrap });
@@ -97,7 +96,7 @@ internal sealed class Toast
         _window.Hide();
     }
 
-    private static Button MakeButton(ToastButton button, Action? clicked)
+    private static Button MakeButton(MessageButton button, Action? clicked)
     {
         var border = new FrameworkElementFactory(typeof(Border));
         border.SetValue(Border.BackgroundProperty, Theme.Blade);

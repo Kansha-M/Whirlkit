@@ -53,7 +53,7 @@ public partial class App : Application
         _videoTools = new VideoTools(releases, Path.Combine(Settings.Folder, "tools"), ToolPack.Find(Environment.ProcessPath!), Environment.GetEnvironmentVariable("WHIRLKIT_TOOLS"));
         _updater = new Updater(releases, UpdateRepository(), typeof(App).Assembly.GetName().Version!, Environment.ProcessPath!);
         _toast = new Toast();
-        _runner = new ActionRunner(_toast, () => _settings, _videoTools);
+        _runner = new ActionRunner(new Desk(_toast), () => _settings, _videoTools);
         DispatcherUnhandledException += (_, args) =>
         {
             args.Handled = true;
@@ -122,7 +122,7 @@ public partial class App : Application
             _toast.Show($"Press {_hotkey.Hotkey.Text}", $"Another program already uses {wanted.Text}.");
         else if (firstRun)
             _toast.Show("Whirlkit is ready", $"Select files in File Explorer, then press {wanted.Text}.\nIt starts with Windows. You can turn that off in Settings.",
-                new ToastButton("What can it do?", () => ShowHelp()));
+                new MessageButton("What can it do?", () => ShowHelp()));
     }
 
     private void OnHotkey()
@@ -177,7 +177,7 @@ public partial class App : Application
     private void OpenWheel(Selection selection, nint front = 0)
     {
         var slices = WheelMenu.Build(selection, DateTime.Today);
-        _wheel = new WheelWindow(slices, Describe(selection), _settings.WheelScale);
+        _wheel = new WheelWindow(slices, HubText.For(selection), _settings.WheelScale);
         _wheel.Finished += async command =>
         {
             _wheel = null;
@@ -268,8 +268,8 @@ public partial class App : Application
     {
         try
         {
-            var photo = await Task.Run(() => PhotoFile.Load(path));
-            new EditWindow(Path.GetFileName(path), photo, async edited => await _runner.SavePhotoAsync(path, edited)) { Back = back }.Present();
+            var photo = await Task.Run(() => PhotoBitmap.Load(path));
+            new EditWindow(Path.GetFileName(path), photo, async edited => await _runner.SavePhotoAsync(path, PhotoBitmap.Read(edited))) { Back = back }.Present();
         }
         catch (ImageMagick.MagickException e)
         {
@@ -384,8 +384,8 @@ public partial class App : Application
         try
         {
             if (await _updater.CheckAsync() is not { } release) return "You have the newest version.";
-            _toast.Show($"Whirlkit {release.Version} is out", "", new ToastButton("Update now", async () => await UpdateAsync(release)),
-                new ToastButton("What is new", () => Process.Start(new ProcessStartInfo(release.Page.AbsoluteUri) { UseShellExecute = true })?.Dispose()));
+            _toast.Show($"Whirlkit {release.Version} is out", "", new MessageButton("Update now", async () => await UpdateAsync(release)),
+                new MessageButton("What is new", () => Process.Start(new ProcessStartInfo(release.Page.AbsoluteUri) { UseShellExecute = true })?.Dispose()));
             return $"Version {release.Version} is out.";
         }
         catch (Exception e) when (e is HttpRequestException or InvalidDataException or TaskCanceledException or System.Text.Json.JsonException)
@@ -420,33 +420,4 @@ public partial class App : Application
 
     private static string UpdateRepository() => typeof(App).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
         .FirstOrDefault(item => item.Key == "UpdateRepository")?.Value ?? "";
-
-    internal static HubText Describe(Selection selection)
-    {
-        switch (selection.All)
-        {
-            case []:
-                return new HubText("Nothing selected", "Pick files first");
-            case [var only]:
-                var kind = selection.Files.Count == 1
-                    ? $"{Path.GetExtension(only).TrimStart('.').ToUpperInvariant()} · {ByteSize.Format(Size([only]))}".TrimStart(' ', '·')
-                    : "Folder";
-                return new HubText(Path.GetFileName(only), kind);
-            default:
-                var detail = selection.Files.Count == 0 ? "Folders" : ByteSize.Format(Size(selection.Files));
-                return new HubText($"{selection.All.Count} items", detail);
-        }
-    }
-
-    private static long Size(IEnumerable<string> files)
-    {
-        long total = 0;
-        foreach (var file in files)
-        {
-            try { total += new FileInfo(file).Length; }
-            catch (IOException) { }
-        }
-
-        return total;
-    }
 }

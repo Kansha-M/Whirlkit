@@ -12,10 +12,13 @@ public static partial class PictureName
 {
     private const string Extensions = "jpe?g|jfif|png|webp|gif|bmp|tiff?|heic|heif|avif|svg|ico|psd";
 
+    /// <summary>Also on a Mac, so the picture can be passed on to a PC.</summary>
+    private const string NotInNames = "\\/:*?\"<>|";
+
     /// <param name="html">The page part a browser puts next to a copied picture.</param>
     /// <param name="windowTitle">The window it was copied in. Picture viewers show the file name there.</param>
     /// <param name="screenshot">Whether a screenshot tool made it. The window behind then says nothing.</param>
-    /// <returns>A name without extension that Windows accepts.</returns>
+    /// <returns>A name without extension that every system accepts.</returns>
     public static string Guess(string? html, string? windowTitle, bool screenshot, DateTime copied) =>
         FromHtml(html)
         ?? (screenshot ? null : FromTitle(windowTitle))
@@ -48,7 +51,7 @@ public static partial class PictureName
     private static string? Clean(string name)
     {
         var allowed = string.Concat(name.Select(letter => char.IsControl(letter) || char.GetUnicodeCategory(letter) == UnicodeCategory.Format
-            || Path.GetInvalidFileNameChars().Contains(letter) ? ' ' : letter));
+            || NotInNames.Contains(letter) ? ' ' : letter));
         var tidy = string.Join(' ', allowed.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim('*', '●', '.', ' ');
         if (tidy.Length > 80) tidy = tidy[..80].TrimEnd('.', ' ');
         return tidy.Any(char.IsLetterOrDigit) ? tidy : null;

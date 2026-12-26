@@ -1,34 +1,61 @@
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using ImageMagick;
-using Whirlkit.Core;
 
-namespace Whirlkit.Photo;
+namespace Whirlkit.Core;
+
+/// <summary>A photo as plain values: blue, green, red and see-through for every pixel, row by row.</summary>
+public sealed record Pixels(int Width, int Height, byte[] Bgra)
+{
+    public Pixels Turn(bool right)
+    {
+        var turned = new byte[Bgra.Length];
+        for (var y = 0; y < Height; y++)
+            for (var x = 0; x < Width; x++)
+                Copy(x, y, turned, Height, right ? Height - 1 - y : y, right ? x : Width - 1 - x);
+        return new Pixels(Height, Width, turned);
+    }
+
+    public Pixels Flip()
+    {
+        var flipped = new byte[Bgra.Length];
+        for (var y = 0; y < Height; y++)
+            for (var x = 0; x < Width; x++)
+                Copy(x, y, flipped, Width, Width - 1 - x, y);
+        return this with { Bgra = flipped };
+    }
+
+    /// <summary>Keeps a part, given from 0 to 1. There is always at least one pixel left.</summary>
+    public Pixels Crop(double left, double top, double width, double height)
+    {
+        var x = Math.Clamp((int)Math.Round(left * Width), 0, Width - 1);
+        var y = Math.Clamp((int)Math.Round(top * Height), 0, Height - 1);
+        var w = Math.Clamp((int)Math.Round(width * Width), 1, Width - x);
+        var h = Math.Clamp((int)Math.Round(height * Height), 1, Height - y);
+        var kept = new byte[w * h * 4];
+        for (var row = 0; row < h; row++) Bgra.AsSpan(((y + row) * Width + x) * 4, w * 4).CopyTo(kept.AsSpan(row * w * 4));
+        return new Pixels(w, h, kept);
+    }
+
+    private void Copy(int fromX, int fromY, byte[] to, int toWidth, int toX, int toY) =>
+        Bgra.AsSpan((fromY * Width + fromX) * 4, 4).CopyTo(to.AsSpan((toY * toWidth + toX) * 4));
+}
 
 /// <summary>Opens a photo for editing and saves the result beside it.</summary>
-internal static class PhotoFile
+public static class PhotoFile
 {
-    public static BitmapSource Load(string path)
+    public static Pixels Load(string path)
     {
         using var image = ImageTools.OpenUpright(path);
         using var values = image.GetPixels();
-        var (width, height) = ((int)image.Width, (int)image.Height);
-        var photo = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, values.ToByteArray(PixelMapping.BGRA)!, width * 4);
-        photo.Freeze();
-        return photo;
+        return new Pixels((int)image.Width, (int)image.Height, values.ToByteArray(PixelMapping.BGRA)!);
     }
 
     /// <summary>Saves as "name (edited)" in the same kind of file, or as JPG or PNG if that kind cannot be written.</summary>
-    public static FileOutcome Save(string original, BitmapSource photo)
+    public static FileOutcome Save(string original, Pixels photo)
     {
         try
         {
-            var straight = new FormatConvertedBitmap(photo, PixelFormats.Bgra32, null, 0);
-            var pixels = new byte[photo.PixelWidth * 4 * photo.PixelHeight];
-            straight.CopyPixels(pixels, photo.PixelWidth * 4, 0);
-
             using var image = new MagickImage();
-            image.ReadPixels(pixels, new PixelReadSettings((uint)photo.PixelWidth, (uint)photo.PixelHeight, StorageType.Char, PixelMapping.BGRA));
+            image.ReadPixels(photo.Bgra, new PixelReadSettings((uint)photo.Width, (uint)photo.Height, StorageType.Char, PixelMapping.BGRA));
             var seeThrough = !image.IsOpaque;
             var (format, extension) = Path.GetExtension(original).ToLowerInvariant() switch
             {

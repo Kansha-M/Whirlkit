@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Whirlkit.Core;
 
-/// <summary>Runs one of the downloaded tools without a window and reads what it prints.</summary>
+/// <summary>Runs one of the video tools without a window and reads what it prints.</summary>
 internal static class ToolProcess
 {
     /// <returns>The exit code. When cancelled the tool is stopped, and the code means nothing.</returns>
@@ -26,9 +26,9 @@ internal static class ToolProcess
             // Long work should not make the rest of the PC slow.
             if (gently) process.PriorityClass = ProcessPriorityClass.BelowNormal;
         }
-        catch (InvalidOperationException)
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            // It has finished already.
+            // It has finished already. A Mac says so with the second kind.
         }
 
         await using var stop = cancel.Register(() =>

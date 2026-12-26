@@ -19,7 +19,7 @@ public sealed class WindowTests : IDisposable
 
     private static void Shoot(string name, Surface surface, Func<Window> open) => Pictures.Check(name, UiThread.Run(() =>
     {
-        Theme.Apply(surface, Theme.Marigold);
+        Theme.Apply(surface, Palette.Marigold);
         return Pictures.Draw(open());
     }));
 
@@ -68,7 +68,7 @@ public sealed class WindowTests : IDisposable
         log.Add(new ClipboardEntry.Picture(File.ReadAllBytes(shot), 640, 360, "Business card"));
         Pictures.Check("history", await UiThread.RunAsync(async () =>
         {
-            Theme.Apply(Surface.Aubergine, Theme.Marigold);
+            Theme.Apply(Surface.Aubergine, Palette.Marigold);
             var window = new HistoryWindow(log, recording: true, _ => { });
             await window.PicturesLoaded;
             return Pictures.Draw(window);
