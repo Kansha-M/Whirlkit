@@ -1,0 +1,34 @@
+# The quick check on every push. It runs on a Windows machine the same tests that pass on the developer's PC,
+# so it is reliable and cheap. The full Mac build and the on-screen tests live in mac.yml, which costs far more
+# and runs only when a release is tagged.
+name: Tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 10.0.x }
+      - name: Build everything
+        run: dotnet build Whirlkit.slnx -c Debug -v quiet
+      # The tests that open real File Explorer or paste windows only run with "-explicit only", so they stay out here.
+      - name: Shared logic
+        run: dotnet test tests/Whirlkit.Core.Tests -c Debug --no-build
+      - name: Mac app windows
+        run: dotnet test tests/Whirlkit.Mac.Tests -c Debug --no-build
+      - name: Windows app windows
+        run: dotnet test tests/Whirlkit.Tests -c Debug --no-build

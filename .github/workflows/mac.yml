@@ -1,13 +1,17 @@
 # Builds the Mac app on one of GitHub's Macs, uses it there like a person would, and keeps Whirlkit.dmg for download.
-# Start it by hand under Actions. It also runs when something the Mac app is made of changes.
+# GitHub's Mac machines are costly and limited, so this does not run on every push. It runs when a release is
+# tagged (v1.0.1 and so on), and whenever you start it by hand under the Actions tab.
 name: Mac
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['src/Whirlkit.Core/**', 'src/Whirlkit.Mac/**', 'tests/Whirlkit.Core.Tests/**', 'tests/Whirlkit.Mac.Tests/**', 'tests/mac-live.sh', 'build/**', 'Directory.Build.props', '.github/workflows/mac.yml']
+    tags: ['v*']
 permissions:
   contents: read
+# A newer run makes an older one pointless, so let it stop the older one instead of both waiting for a Mac.
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
 env:
   AVALONIA_TELEMETRY_OPTOUT: 1
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
